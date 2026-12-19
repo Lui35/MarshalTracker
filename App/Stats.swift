@@ -5,7 +5,7 @@ struct PaymentDetail: View {
   @EnvironmentObject var store: Store
   let month: Date?
   var body: some View {
-    let rows = store.rows.payments[month, default: []]
+    let rows = store.completed.payments[month, default: []]
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 12) {
         Text("Expected · " + money(rows.sum)).font(.title2.bold())
@@ -26,7 +26,7 @@ struct ExpectedPayments: View {
     let months = groups.keys.compactMap { $0 }.sorted()
     VStack(alignment: .leading, spacing: 12) {
       Text("Expected payments").font(.headline)
-      Text("All unpaid events by payment month in Notion").font(.caption).foregroundStyle(
+      Text("Completed, unpaid events by Notion payment month").font(.caption).foregroundStyle(
         .secondary)
       if groups.isEmpty { Text("No outstanding payments").font(.subheadline) }
       ForEach(months, id: \.self) { month in
@@ -71,7 +71,7 @@ struct EarningsPlot: View {
     VStack(alignment: .leading, spacing: 12) {
       Text(annual ? "Yearly earnings · BHD" : "Monthly earnings · BHD").font(.headline)
       if rows.isEmpty {
-        Text("Add events to see your earnings.").foregroundStyle(.secondary)
+        Text("Earnings appear when a shift ends.").foregroundStyle(.secondary)
       } else {
         Chart(Array(keys.enumerated()), id: \.element) { i, k in
           let events = groups[k, default: []]
@@ -117,7 +117,7 @@ struct Stats: View {
   @State private var selectedYear: Int?
   @State private var annual = false
   var body: some View {
-    let all = store.rows
+    let all = store.completed
     let grouped = all.byYear
     let years = grouped.keys.sorted(by: >)
     let year =

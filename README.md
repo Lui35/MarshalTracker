@@ -2,7 +2,7 @@
 
 A native iPhone logbook for race marshals. Record shifts offline, estimate regular and overtime pay in BHD, track outstanding payments and sync with Notion.
 
-<img src="Preview/light.png" width="220" alt="Light dashboard"> <img src="Preview/dark.png" width="220" alt="Dark dashboard"> <img src="Preview/stats.png" width="220" alt="Earnings statistics">
+<img src="Preview/light.png" width="220" alt="Light dashboard"> <img src="Preview/detail.png" width="220" alt="Event details"> <img src="Preview/editor.png" width="220" alt="Overtime editor">
 
 ## Install
 
@@ -15,6 +15,12 @@ https://raw.githubusercontent.com/Lui35/MarshalTracker/main/app.json
 ### Manual installation
 
 Download [MarshalTracker.ipa](https://github.com/Lui35/MarshalTracker/releases/latest/download/MarshalTracker.ipa) on an iPhone running iOS 17 or later. Import it from the + menu in [LiveContainer](https://github.com/LiveContainer/LiveContainer). The public build is unsigned and requires signing by your sideloading setup. Keep the same data container for updates.
+
+## Plan a shift and record overtime
+
+Save an event before it starts. Gray cards show **Upcoming** or **In progress** until the finish time in Bahrain. The estimated amount stays visible, and completed shifts count toward earnings and expected payments. Open an event and choose **Edit times** to change the date, start or finish, or add 15, 30 or 60 minutes. Check the pay preview and tap **Save changes**.
+
+Changes save on the phone first. The cloud icon opens sync details and a retry button. If you leave the app before an upload finishes, reopen it online to resume. Time edits update the existing Notion date range. Notion recalculates pay and the expected payment month.
 
 ## Earnings and payments
 
@@ -71,7 +77,7 @@ A 07:00–17:00 shift on 10 October should show 10 hours, BHD 30.000 and an expe
 
 Save events in Bahrain time. Select Ends the next day for overnight shifts. A pending event stays in the local app container until synced. Reopen online, pull down on Home or Events, or tap Sync now. Avoid deleting the app or its data container until all changes have synced. Disconnect removes the secret and retains cached data.
 
-The app treats identical event names and start/end times as one event. Mark a payment in event details. Pending local payment changes take precedence on sync. Make name or time corrections to synced events in Notion, then refresh. Statistics group earnings by event year. Expected payments use all unpaid records with dates from Notion. Offline estimates use BHD 2.500/hour through eight hours and BHD 5.000/hour afterwards. The payment month and final pay come from Notion.
+The app treats identical event names and start/end times as one event. Mark a payment in event details. Pending local payment changes take precedence on sync. Make name corrections in Notion, then refresh. Statistics group earnings by event year. Expected payments use all unpaid records with dates from Notion. Offline estimates use BHD 2.500/hour through eight hours and BHD 5.000/hour afterwards. The payment month and final pay come from Notion.
 
 ## Development
 

@@ -22,10 +22,20 @@ struct Shift: Codable, Identifiable {
   var previousID: String?
   var local = true
   var changed = false
+  var timeChanged: Bool?
+  // Retain the submitted range if an upload times out while its times are being edited.
+  var submitted: DateInterval?
+  func finished(at now: Date) -> Bool { end <= now }
+  var edits: [String: Any] {
+    var fields = [String: Any]()
+    if changed { fields["Paid"] = properties["Paid"] }
+    if timeChanged == true { fields["Date"] = properties["Date"] }
+    return fields
+  }
   var due: Date?
   var amount: Double?
   var pay: Double { amount ?? estimate }
-  var pending: Bool { local || changed }
+  var pending: Bool { local || changed || timeChanged == true }
   func matches(_ other: Shift) -> Bool {
     title == other.title && start == other.start && end == other.end
   }
@@ -170,7 +180,7 @@ struct Notion: Service {
   func update(_ row: Shift) async throws {
     _ = try await send(
       "pages/\(row.id)",
-      ["properties": ["Paid": ["status": ["name": row.paid ? "Paid" : "Not Paid"]]]],
+      ["properties": row.edits],
       method: "PATCH")
   }
   func trash(_ id: String) async throws {

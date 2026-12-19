@@ -37,26 +37,100 @@ struct PaymentBadge: View {
       .background(paid ? paidColor : unpaidColor, in: Capsule()).fixedSize()
   }
 }
+let slate = pair(0x536170, 0xb0becb)
+struct ShiftBadge: View {
+  let row: Shift
+  @EnvironmentObject var store: Store
+  var body: some View {
+    if row.finished(at: store.now) {
+      PaymentBadge(paid: row.paid)
+    } else {
+      Label(
+        row.start > store.now ? "Upcoming" : "In progress",
+        systemImage: row.start > store.now ? "calendar" : "stopwatch.fill"
+      )
+      .font(.caption.bold()).padding(.horizontal, 9).padding(.vertical, 6)
+      .foregroundStyle(pair(0xffffff, 0x041823)).background(slate, in: Capsule()).fixedSize()
+    }
+  }
+}
+struct SyncIcon: View {
+  @EnvironmentObject var store: Store
+  @State private var show = false
+  var body: some View {
+    let pending = store.rows.filter(\.pending).count
+    let failed = !store.error.isEmpty
+    let message =
+      failed
+      ? store.error
+      : store.busy
+        ? "Syncing with Notion"
+        : !store.connected
+          ? "Saved on this iPhone" : pending > 0 ? "Pending changes" : "Synced with Notion"
+    Button {
+      show = true
+    } label: {
+      ZStack {
+        Circle().fill(failed ? unpaidColor.opacity(0.12) : aqua)
+        if store.busy {
+          ProgressView().controlSize(.small).tint(ocean)
+        } else {
+          Image(
+            systemName: failed
+              ? "exclamationmark.icloud.fill"
+              : !store.connected
+                ? "icloud.slash" : pending > 0 ? "icloud.and.arrow.up" : "checkmark.icloud.fill"
+          ).foregroundStyle(failed ? unpaidColor : ocean)
+        }
+      }.frame(width: 36, height: 36).frame(width: 44, height: 44)
+    }.accessibilityLabel(message).popover(isPresented: $show) {
+      VStack(alignment: .leading, spacing: 12) {
+        Text(message).font(.headline)
+        Text("\(pending) pending changes").font(.subheadline)
+        if let last = store.ledger.lastSync {
+          Text("Last sync · " + day(last, "d MMM, HH:mm")).font(.caption)
+        }
+        if store.connected {
+          Button("Sync now") {
+            show = false
+            Task { await store.sync() }
+          }.disabled(store.busy)
+        } else {
+          Text("Connect Notion in Settings.").font(.footnote)
+        }
+      }.padding(20).frame(idealWidth: 260).presentationCompactAdaptation(.popover)
+    }
+  }
+}
 struct EventLink: View {
+  @EnvironmentObject var store: Store
   let row: Shift
   var body: some View {
+    let finished = row.finished(at: store.now)
     NavigationLink {
       Detail(id: row.id)
     } label: {
       HStack(spacing: 10) {
-        RoundedRectangle(cornerRadius: 2).fill(row.paid ? paidColor : unpaidColor).frame(width: 4)
+        RoundedRectangle(cornerRadius: 2).fill(
+          finished ? (row.paid ? paidColor : unpaidColor) : slate
+        ).frame(width: 4)
         VStack(alignment: .leading, spacing: 5) {
           Text(row.title).font(.headline)
-          Text(day(row.start)).font(.caption).foregroundStyle(.secondary)
-          Text(money(row.pay)).font(.subheadline.bold()).monospacedDigit()
+          Text(day(row.start, "d MMM yyyy · HH:mm") + " – " + day(row.end, "HH:mm")).font(.caption)
+            .foregroundStyle(slate)
+          Text((finished ? "" : "Est. ") + money(row.pay)).font(.subheadline.bold())
+            .monospacedDigit()
         }
         Spacer(minLength: 0)
         VStack(alignment: .trailing, spacing: 5) {
-          PaymentBadge(paid: row.paid)
-          if row.pending { Label("Pending sync", systemImage: "icloud").font(.caption2) }
+          ShiftBadge(row: row)
+          if row.pending && !store.busy {
+            Image(systemName: "icloud.and.arrow.up").font(.caption).accessibilityLabel(
+              "Pending sync")
+          }
         }
         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-      }.card()
+      }.foregroundStyle(finished ? ink : slate).card(finished ? panel : pair(0xeff1f4, 0x202b36))
     }.buttonStyle(.plain)
   }
 }
@@ -82,7 +156,10 @@ extension View {
       Root().environmentObject(store).environment(\.timeZone, zone).tint(ocean)
         .preferredColorScheme(theme == "System" ? nil : theme == "Dark" ? .dark : .light)
         .onChange(of: phase, initial: true) { _, p in
-          if p == .active { Task { await store.sync() } }
+          if p == .active {
+            store.now = Date()
+            Task { await store.sync() }
+          }
         }
     }
   }
@@ -103,6 +180,7 @@ struct Root: View {
       Stats().tabItem { Label("Stats", systemImage: "chart.bar.fill") }.tag(2)
       SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
     }
+    .onReceive(Timer.publish(every: 10, on: .main, in: .common).autoconnect()) { store.now = $0 }
     .sheet(isPresented: $add) { EventEntry() }
   }
   func screen(_ all: Bool) -> some View {
@@ -110,25 +188,20 @@ struct Root: View {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 18) {
           if !all {
-            Label("Marshal Tracker", systemImage: "flag.checkered").font(.title.bold()).padding(
-              .top, 6)
-            Balance(rows: store.rows)
+            HStack {
+              Label("Marshal Tracker", systemImage: "flag.checkered").font(.title.bold()).padding(
+                .top, 6)
+              Spacer()
+              SyncIcon()
+            }
+            Balance(rows: store.completed)
           }
           Button {
             add = true
           } label: {
             Label("Add event", systemImage: "plus").primary()
           }
-          if store.busy {
-            ProgressView("Syncing with Notion…")
-          } else if !store.error.isEmpty {
-            Button {
-              Task { await store.sync() }
-            } label: {
-              Label(store.error + " Tap to retry.", systemImage: "arrow.clockwise").font(
-                .subheadline)
-            }
-          } else if !store.connected {
+          if !store.connected {
             if !all {
               NavigationLink {
                 NotionGuide()
@@ -147,7 +220,7 @@ struct Root: View {
           }
           if all {
             Picker("Payment", selection: $filter) {
-              ForEach(["All", "Unpaid", "Paid", "Pending"], id: \.self) { Text($0) }
+              ForEach(["All", "Active", "Unpaid", "Paid", "Pending"], id: \.self) { Text($0) }
             }.pickerStyle(.segmented)
           } else {
             HStack {
@@ -161,7 +234,11 @@ struct Root: View {
             ? store.rows.filter {
               (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query))
                 && (filter == "All"
-                  || (filter == "Pending" ? $0.pending : $0.paid == (filter == "Paid")))
+                  || (filter == "Pending"
+                    ? $0.pending
+                    : filter == "Active"
+                      ? !$0.finished(at: store.now)
+                      : $0.finished(at: store.now) && $0.paid == (filter == "Paid")))
             } : Array(store.rows.prefix(5))
           if list.isEmpty {
             ContentUnavailableView(
@@ -176,7 +253,8 @@ struct Root: View {
         }.padding(18)
       }.background(paper).foregroundStyle(ink).refreshable { await store.sync() }
         .navigationTitle(all ? "Events" : "").navigationBarTitleDisplayMode(.inline).toolbar(
-          all ? .visible : .hidden, for: .navigationBar)
+          all ? .visible : .hidden, for: .navigationBar
+        ).toolbar { if all { ToolbarItem(placement: .topBarTrailing) { SyncIcon() } } }
     }
   }
 }

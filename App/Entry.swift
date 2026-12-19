@@ -1,140 +1,287 @@
 import SwiftUI
 
+struct PaySplit: View {
+  let row: Shift
+  var body: some View {
+    let regular = min(480, row.minutes)
+    let overtime = max(0, row.minutes - 480)
+    VStack(alignment: .leading, spacing: 15) {
+      HStack {
+        Text("Shift breakdown").font(.headline)
+        Spacer()
+        Text(hours(row.minutes)).font(.headline.monospacedDigit())
+      }
+      GeometryReader { g in
+        HStack(spacing: 0) {
+          ocean.frame(width: g.size.width * CGFloat(regular) / CGFloat(max(1, row.minutes)))
+          if overtime > 0 { unpaidColor }
+        }.clipShape(Capsule())
+      }.frame(height: 9).accessibilityHidden(true)
+      HStack {
+        component("Regular", regular, ocean)
+        Spacer()
+        Divider().frame(height: 42)
+        Spacer()
+        component("Overtime", overtime, unpaidColor)
+        Spacer()
+      }
+    }.card()
+  }
+  func component(_ title: String, _ minutes: Int, _ color: Color) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      HStack(spacing: 6) {
+        Circle().fill(color).frame(width: 8, height: 8)
+        Text(title).font(.subheadline)
+      }
+      Text(hours(minutes)).font(.title3.bold()).monospacedDigit()
+    }
+  }
+}
+
 struct EventEntry: View {
   @EnvironmentObject var store: Store
   @Environment(\.dismiss) var dismiss
-  @State var name = ""
-  @State var date = Date()
-  @State var start = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: Date())!
-  @State var end = calendar.date(bySettingHour: 15, minute: 0, second: 0, of: Date())!
-  @State var overnight = false
-  @State var failure = ""
-  func combine(_ time: Date) -> Date {
+  let original: Shift?
+  @State private var name: String
+  @State private var start: Date
+  @State private var end: Date
+  @State private var failure = ""
+  init(original: Shift? = nil) {
+    self.original = original
+    let morning = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: Date())!
+    _name = State(initialValue: original?.name ?? "")
+    _start = State(initialValue: original?.start ?? morning)
+    _end = State(initialValue: original?.end ?? morning.addingTimeInterval(8 * 3600))
+  }
+  var item: Shift { Shift(name: name, start: start, end: end) }
+  var overnight: Bool { !calendar.isDate(start, inSameDayAs: end) }
+  func setDay(_ day: Date, _ time: Date) -> Date {
     calendar.date(
       bySettingHour: calendar.component(.hour, from: time),
-      minute: calendar.component(.minute, from: time), second: 0, of: date)!
-  }
-  var item: Shift {
-    let finish = combine(end)
-    return Shift(
-      name: name, start: combine(start),
-      end: overnight ? calendar.date(byAdding: .day, value: 1, to: finish)! : finish)
+      minute: calendar.component(.minute, from: time), second: 0, of: day)!
   }
   var body: some View {
     NavigationStack {
-      Form {
-        Section {
-          TextField("Event name", text: $name).textInputAutocapitalization(.words)
-          DatePicker("Event date", selection: $date, displayedComponents: .date)
-          DatePicker("Start time", selection: $start, displayedComponents: .hourAndMinute)
-          DatePicker("End time", selection: $end, displayedComponents: .hourAndMinute)
-          if end <= start || overnight { Toggle("Ends the next day", isOn: $overnight) }
-        } footer: {
-          Text("Bahrain time (GMT+3)")
-        }
-        if item.minutes > 0 {
-          Section {
-            LabeledContent("Regular", value: hours(min(480, item.minutes)))
-            LabeledContent("Overtime", value: hours(max(0, item.minutes - 480)))
-            LabeledContent("Estimated pay", value: money(item.estimate)).font(.headline)
-              .foregroundStyle(ocean)
-          }.listRowBackground(aqua)
-        } else {
-          Text("Choose a later end time or enable the next day.").foregroundStyle(.red)
-        }
-        Section {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          if original == nil {
+            VStack(alignment: .leading, spacing: 8) {
+              Text("Event name").font(.subheadline.bold())
+              TextField("e.g. Track Day", text: $name).font(.title3).textInputAutocapitalization(
+                .words)
+            }.card()
+          } else {
+            Text(name).font(.title.bold())
+          }
+          VStack(alignment: .leading, spacing: 16) {
+            DatePicker(
+              "Event date",
+              selection: Binding(
+                get: { start },
+                set: { value in
+                  let days =
+                    calendar.dateComponents(
+                      [.day], from: calendar.startOfDay(for: start),
+                      to: calendar.startOfDay(for: end)
+                    ).day ?? 0
+                  end = setDay(calendar.date(byAdding: .day, value: days, to: value)!, end)
+                  start = setDay(value, start)
+                }), displayedComponents: .date
+            ).font(.headline)
+            Divider()
+            HStack {
+              timeField("Start", $start)
+              Spacer()
+              Image(systemName: "arrow.right").foregroundStyle(ocean)
+              Spacer()
+              timeField("Finish", $end)
+            }
+            if end <= start || overnight {
+              Toggle(
+                "Finish the next day",
+                isOn: Binding(
+                  get: { overnight },
+                  set: { on in
+                    end = setDay(calendar.date(byAdding: .day, value: on ? 1 : 0, to: start)!, end)
+                  }))
+            }
+            Text("Bahrain time · GMT+3").font(.caption).foregroundStyle(slate)
+          }.card()
+          if original != nil {
+            Text("Extend finish time").font(.headline)
+            HStack(spacing: 10) {
+              ForEach([15, 30, 60], id: \.self) { mins in
+                Button {
+                  end = end.addingTimeInterval(Double(mins * 60))
+                } label: {
+                  Text("+\(mins) min").font(.subheadline.bold()).frame(
+                    maxWidth: .infinity, minHeight: 46
+                  ).foregroundStyle(ocean).background(aqua, in: RoundedRectangle(cornerRadius: 14))
+                }
+              }
+            }
+          }
+          if item.minutes > 0 {
+            PaySplit(row: item)
+            HStack {
+              Text("Estimated pay").font(.headline)
+              Spacer()
+              Text(money(item.estimate)).font(.title3.bold()).monospacedDigit()
+            }.card(aqua)
+          } else {
+            Text("Choose a later finish or enable the next day.").foregroundStyle(.red)
+          }
+          if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
+        }.padding(18)
+      }.scrollDismissesKeyboard(.interactively).background(paper).foregroundStyle(ink)
+        .safeAreaInset(edge: .bottom) {
           Button {
             do {
-              try store.save(item)
+              if let original {
+                try store.editTimes(original.id, start: start, end: end)
+              } else {
+                try store.save(item)
+              }
               dismiss()
               Task { await store.sync() }
             } catch { failure = error.localizedDescription }
           } label: {
-            Text(store.busy ? "Syncing…" : "Save event").primary().opacity(item.valid ? 1 : 0.5)
+            Text(original == nil ? "Save event" : "Save changes").primary().opacity(
+              item.valid ? 1 : 0.5)
           }
-          .disabled(!item.valid || store.busy).listRowInsets(EdgeInsets()).listRowBackground(
-            Color.clear)
-        } header: {
-          if !failure.isEmpty { Text(failure).foregroundStyle(.red).textCase(nil) }
-        } footer: {
-          Label(
-            "Saved on this iPhone first. Pending events sync when you reopen online with Notion connected.",
-            systemImage: "icloud"
-          ).textCase(nil)
+          .disabled(!item.valid).padding(.horizontal, 18).padding(.vertical, 8).background(paper)
         }
-      }.navigationTitle("New event").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(original == nil ? "New event" : "Edit times")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+    }
+  }
+  func timeField(_ label: String, _ binding: Binding<Date>) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(label).font(.subheadline.weight(.medium))
+      DatePicker(label, selection: binding, displayedComponents: .hourAndMinute).labelsHidden()
     }
   }
 }
 
 struct Detail: View {
   @Environment(\.dismiss) private var dismiss
-  @State private var confirmDelete = false
   @EnvironmentObject var store: Store
   let id: String
-  @State var failure = ""
+  @State private var confirmDelete = false
+  @State private var editing: Shift?
+  @State private var failure = ""
   var body: some View {
-    Form {
-      if let row = store.rows.first(where: { $0.id == id || $0.previousID == id }) {
-        Section {
-          Text(row.title).font(.title2.bold())
-          LabeledContent("Start", value: day(row.start, "d MMM yyyy · HH:mm"))
-          LabeledContent("End", value: day(row.end, "d MMM yyyy · HH:mm"))
-          LabeledContent("Regular", value: hours(min(480, row.minutes)))
-          LabeledContent("Overtime", value: hours(max(0, row.minutes - 480)))
-        }
-        Section {
-          LabeledContent(row.amount == nil ? "Estimated pay" : "Pay", value: money(row.pay)).font(
-            .headline)
-          LabeledContent(
-            "Expected", value: row.due.map { day($0, "MMMM yyyy") } ?? "Awaiting Notion")
-          LabeledContent("Status") { PaymentBadge(paid: row.paid) }
-          if row.pending { Label("Pending sync", systemImage: "icloud") }
-          Button(row.paid ? "Mark as unpaid" : "Mark as paid") {
-            do {
-              try store.toggle(row)
-              Task { await store.sync() }
-            } catch { failure = error.localizedDescription }
-          }.disabled(store.busy)
-          if !row.local,
-            let url = URL(
-              string: "https://www.notion.so/" + row.id.replacingOccurrences(of: "-", with: ""))
-          {
-            Link("Open in Notion", destination: url)
-          }
-        }
-        Section {
-          Button("Delete event", role: .destructive) { confirmDelete = true }.disabled(store.busy)
-            .confirmationDialog(
-              "Delete “\(row.title)”?", isPresented: $confirmDelete, titleVisibility: .visible
-            ) {
-              Button(row.local ? "Move to local Trash" : "Move to Notion Trash", role: .destructive)
-              {
-                Task {
-                  do {
-                    try await store.remove(row)
-                    dismiss()
-                  } catch { failure = error.localizedDescription }
-                }
-              }
-              Button("Cancel", role: .cancel) {}
-            } message: {
-              Text(
-                row.local
-                  ? "This removes the pending event from your iPhone. Restore it in Settings → Local Trash."
-                  : "This moves the event to Trash in Notion for everyone with access. Restore it in Notion and refresh to bring it back."
-              )
+    ScrollView {
+      if let row = store.current(id) {
+        let finished = row.finished(at: store.now)
+        VStack(alignment: .leading, spacing: 16) {
+          VStack(alignment: .leading, spacing: 10) {
+            HStack {
+              Label(day(row.start, "EEE, d MMM yyyy"), systemImage: "flag.checkered").font(
+                .subheadline.bold())
+              Spacer()
+              ShiftBadge(row: row)
             }
-        }
-        if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
+            Text(row.title).font(.title.bold())
+            Divider().padding(.vertical, 3)
+            Text(finished && row.amount != nil ? "Event pay" : "Estimated pay").font(
+              .subheadline.weight(.medium))
+            Text(money(row.pay)).font(.largeTitle.bold()).monospacedDigit().minimumScaleFactor(0.6)
+              .lineLimit(1)
+            if let due = row.due, !row.paid {
+              Text("Expected in " + day(due, "MMMM yyyy")).font(.subheadline)
+            }
+          }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .bottomTrailing) {
+              Image("Circuit").resizable().scaledToFit().frame(width: 108, height: 108).opacity(
+                0.34
+              ).accessibilityHidden(true)
+            }.background(finished ? aqua : pair(0xe8edf1, 0x273440)).clipShape(
+              RoundedRectangle(cornerRadius: 22))
+          VStack(spacing: 18) {
+            HStack {
+              time("Start", row.start)
+              Spacer()
+              Image(systemName: "arrow.right").foregroundStyle(ocean)
+              Spacer()
+              time("Finish", row.end)
+            }
+            Button {
+              editing = row
+            } label: {
+              Label("Edit times", systemImage: "clock.arrow.2.circlepath").primary()
+            }
+          }.card()
+          PaySplit(row: row)
+          if finished || row.paid {
+            Button {
+              do {
+                try store.toggle(row)
+                Task { await store.sync() }
+              } catch { failure = error.localizedDescription }
+            } label: {
+              Label(
+                row.paid ? "Mark as unpaid" : "Mark as paid",
+                systemImage: row.paid ? "arrow.uturn.backward" : "checkmark.circle.fill"
+              ).font(.headline).frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(ocean)
+                .background(aqua, in: RoundedRectangle(cornerRadius: 14))
+            }
+          }
+          HStack {
+            if !row.local,
+              let url = URL(
+                string: "https://www.notion.so/" + row.id.replacingOccurrences(of: "-", with: ""))
+            {
+              Link(destination: url) { Label("Notion", systemImage: "arrow.up.right.square") }
+            }
+            Spacer()
+            Button("Delete event", role: .destructive) { confirmDelete = true }.foregroundStyle(
+              .red
+            ).disabled(store.busy)
+              .confirmationDialog(
+                "Delete “\(row.title)”?", isPresented: $confirmDelete, titleVisibility: .visible
+              ) {
+                Button(
+                  row.local ? "Move to local Trash" : "Move to Notion Trash", role: .destructive
+                ) {
+                  Task {
+                    do {
+                      try await store.remove(row)
+                      dismiss()
+                    } catch { failure = error.localizedDescription }
+                  }
+                }
+                Button("Cancel", role: .cancel) {}
+              } message: {
+                Text(
+                  row.local
+                    ? "Restore this pending event in Settings → Local Trash."
+                    : "This moves the event to Notion Trash for everyone with access. Restore it in Notion and refresh to bring it back."
+                )
+              }
+          }.frame(minHeight: 44).font(.subheadline.bold()).tint(ocean)
+          if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
+        }.padding(18)
       } else {
-        Text("Events refreshed. Return to the list for the latest record.")
+        Text("This event is no longer available.")
       }
-    }.navigationTitle("Event details").navigationBarTitleDisplayMode(.inline)
+    }.background(paper).foregroundStyle(ink)
+      .navigationTitle("Event details").navigationBarTitleDisplayMode(.inline).toolbar(
+        .visible, for: .navigationBar
+      )
+      .toolbar { ToolbarItem(placement: .topBarTrailing) { SyncIcon() } }
+      .sheet(item: $editing) { row in EventEntry(original: row) }
+  }
+  func time(_ title: String, _ date: Date) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(title).font(.caption.bold()).foregroundStyle(slate)
+      Text(day(date, "HH:mm")).font(.system(.title, design: .rounded, weight: .bold))
+        .monospacedDigit()
+      Text(day(date, "d MMM")).font(.caption)
+    }
   }
 }
-
 struct SettingsView: View {
   @State private var source = UserDefaults.standard.string(forKey: "sourceID") ?? ""
   @EnvironmentObject var store: Store
