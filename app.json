@@ -16,11 +16,21 @@
       "tintColor": "#00756E",
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/light.png",
-        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/dark.png",
-        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/entry.png",
-        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/stats.png"
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/detail.png",
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/editor.png",
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/stats.png",
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/yearly.png"
       ],
       "versions": [
+        {
+          "version": "1.3",
+          "buildVersion": "4",
+          "date": "2026-12-19",
+          "localizedDescription": "Plan shifts ahead, edit times, extend overtime and see live pay estimates in redesigned event details. Save locally while Notion syncs quietly.",
+          "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.3.0/MarshalTracker.ipa",
+          "size": 1333211,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.2",
           "buildVersion": "3",
@@ -49,11 +59,11 @@
           "minOSVersion": "17.0"
         }
       ],
-      "version": "1.2",
+      "version": "1.3",
       "versionDate": "2026-12-19",
-      "versionDescription": "Compare paid and unpaid earnings by year or month, tap an expected payment month to see its events, and recover deleted events from Trash.",
-      "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.2.0/MarshalTracker.ipa",
-      "size": 1279721,
+      "versionDescription": "Plan shifts ahead, edit times, extend overtime and see live pay estimates in redesigned event details. Save locally while Notion syncs quietly.",
+      "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.3.0/MarshalTracker.ipa",
+      "size": 1333211,
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
