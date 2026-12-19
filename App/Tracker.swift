@@ -104,6 +104,14 @@ struct Root: View {
                 .subheadline)
             }
           } else if !store.connected {
+            if !all {
+              NavigationLink {
+                NotionGuide()
+              } label: {
+                Label("Set up your Notion table", systemImage: "book").font(.headline).frame(
+                  minHeight: 44)
+              }
+            }
             Button {
               tab = 3
             } label: {

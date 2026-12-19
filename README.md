@@ -18,17 +18,44 @@ Download [MarshalTracker.ipa](https://github.com/Lui35/MarshalTracker/releases/l
 
 ## Connect Notion
 
-Offline logging works without a connection. For sync, use a Notion data source with these exact property names.
+Open **Set up your Notion table** on Home or **Settings → Table template and setup** for an offline guide with copyable formulas. Offline logging works without a connection. For sync, use a Notion data source with these exact property names.
 
 | Property | Type |
 | --- | --- |
 | Name | Title |
 | Date | Date range with start and end times |
-| Paid | Status with Paid and Not Paid options |
+| Paid | Status with Not Paid (default) and Paid options |
+| Total Hours | Formula returning hours worked |
 | To Pay | Formula returning a number in BHD |
 | To Be Paid At | Formula returning the expected payment date |
 
-1. Create an [internal Notion connection](https://www.notion.so/my-integrations) with read, insert and update content access. Grant it access to your event database.
+### Formula template
+
+Add the properties in this order. Copy each expression into the corresponding formula editor.
+
+**Total Hours**
+
+```
+dateBetween(dateEnd(prop("Date")), dateStart(prop("Date")), "minutes") / 60
+```
+
+**To Pay**
+
+```
+if(prop("Total Hours") <= 8, prop("Total Hours") * 2.5, 20 + (prop("Total Hours") - 8) * 5)
+```
+
+**To Be Paid At**
+
+```
+dateAdd(dateAdd(dateSubtract(prop("Date"), date(prop("Date")), "days"), 2, "months"), 1, "days")
+```
+
+A 07:00–17:00 shift on 10 October should show 10 hours, BHD 30.000 and a 1 December payment date.
+
+### Database access
+
+1. Create an [internal Notion connection](https://www.notion.so/my-integrations) with read, insert and update content access. Open the event database as a full page and choose **••• → More → Connections**. Select the connection and confirm access to the database only.
 2. Copy your data source ID from the database’s Manage data sources menu. Use the data source ID rather than the view ID.
 3. In Marshal Tracker → Settings, enter the data source ID and connection secret. Tap **Connect and sync**. This uploads pending events and payment changes. Keep the secret private. Use a separate app data container for each database.
 

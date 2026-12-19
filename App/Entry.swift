@@ -125,6 +125,11 @@ struct SettingsView: View {
           }.pickerStyle(.segmented)
         }
         Section {
+          NavigationLink {
+            NotionGuide()
+          } label: {
+            Label("Table template and setup", systemImage: "book")
+          }
           Label("Event records", systemImage: "tablecells")
           if let date = store.ledger.lastSync {
             LabeledContent("Last sync", value: day(date, "d MMM · HH:mm"))
@@ -145,7 +150,7 @@ struct SettingsView: View {
             "Manage Notion connections",
             destination: URL(string: "https://www.notion.so/my-integrations")!)
           Text(
-            "Create an internal connection with read, insert and update content access. In Notion, open your database, then use ••• → Connections to add it."
+            "Create an internal connection with read, insert and update content access. In Notion, open your database as a full page, then use ••• → More → Connections to add it."
           ).font(.subheadline)
           TextField("Notion data source ID", text: $source).autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -180,5 +185,92 @@ struct SettingsView: View {
           }
         }
     }
+  }
+}
+
+struct NotionGuide: View {
+  @State private var copied = ""
+  private let formulas = [
+    (
+      "Total Hours", #"dateBetween(dateEnd(prop("Date")), dateStart(prop("Date")), "minutes") / 60"#
+    ),
+    (
+      "To Pay",
+      #"if(prop("Total Hours") <= 8, prop("Total Hours") * 2.5, 20 + (prop("Total Hours") - 8) * 5)"#
+    ),
+    (
+      "To Be Paid At",
+      #"dateAdd(dateAdd(dateSubtract(prop("Date"), date(prop("Date")), "days"), 2, "months"), 1, "days")"#
+    ),
+  ]
+
+  var body: some View {
+    List {
+      Section {
+        Label("Your event log", systemImage: "flag.checkered").font(.title2.bold())
+        Text(
+          "You can log shifts offline. To sync, build this table in Notion on a computer. If you already have a matching table, skip to step 3."
+        )
+      }.listRowBackground(aqua)
+      Section("1 · Create a table called Records") {
+        LabeledContent("Name", value: "Title")
+        LabeledContent("Date", value: "Date")
+        Text("Include time and an end date for each shift. Use Bahrain time.").font(.subheadline)
+        LabeledContent("Paid", value: "Status")
+        Text(
+          "Set Not Paid as the default and Paid as the completed status. Match these names exactly."
+        ).font(.subheadline)
+      }
+      Section("2 · Add three Formula properties") {
+        Text("Give each property the name below, then paste its formula in the same order.")
+        ForEach(formulas, id: \.0) { pair in
+          VStack(alignment: .leading, spacing: 8) {
+            Text(pair.0).font(.headline)
+            Text(pair.1).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+            Button {
+              UIPasteboard.general.string = pair.1
+              copied = pair.0
+            } label: {
+              Label(
+                copied == pair.0 ? "Copied" : "Copy formula",
+                systemImage: copied == pair.0 ? "checkmark" : "doc.on.doc"
+              )
+              .frame(minHeight: 44)
+            }.buttonStyle(.borderless).accessibilityLabel("Copy \(pair.0) formula")
+          }
+        }
+        Text(
+          "Check your setup with a shift on 10 October from 07:00 to 17:00. Expect 10 hours, BHD 30.000 and a 1 December payment date."
+        )
+        DisclosureGroup("Match the table layout") {
+          Text(
+            "Arrange columns as Name, Date, To Be Paid At, Paid, To Pay, Total Hours. Sort by Paid ascending, then Date descending."
+          )
+          Text(
+            "Optionally add a calendar using Date and a form called Add New Event with Name and Date required."
+          )
+        }
+      }
+      Section("3 · Give access to Records only") {
+        Link(
+          "Open Notion developer connections",
+          destination: URL(string: "https://www.notion.so/my-integrations")!)
+        Text(
+          "Create a connection in your workspace using API token. Enable read, insert and update content. Choose No user information."
+        )
+        Text(
+          "Open Records as a full page, then choose ••• → More → Connections. Select your connection and confirm. Avoid granting access to the parent page."
+        )
+      }
+      Section("4 · Connect in Settings") {
+        Text(
+          "In the database menu, open Manage data sources and copy the data source ID. Paste it in Marshal Tracker → Settings. A page or view ID won’t work."
+        )
+        Text(
+          "Copy the API token from Configuration, paste it into Internal connection secret, then tap Connect and sync. Keep the token private. Check Last sync to confirm."
+        )
+      }
+    }.navigationTitle("Notion setup").navigationBarTitleDisplayMode(.inline)
+      .toolbar(.visible, for: .navigationBar)
   }
 }
