@@ -69,6 +69,8 @@ struct EventEntry: View {
 }
 
 struct Detail: View {
+  @Environment(\.dismiss) private var dismiss
+  @State private var confirmDelete = false
   @EnvironmentObject var store: Store
   let id: String
   @State var failure = ""
@@ -85,8 +87,9 @@ struct Detail: View {
         Section {
           LabeledContent(row.amount == nil ? "Estimated pay" : "Pay", value: money(row.pay)).font(
             .headline)
-          LabeledContent("Expected", value: row.due.map { day($0) } ?? "Awaiting Notion")
-          LabeledContent("Status", value: row.paid ? "Paid" : "Unpaid")
+          LabeledContent(
+            "Expected", value: row.due.map { day($0, "MMMM yyyy") } ?? "Awaiting Notion")
+          LabeledContent("Status") { PaymentBadge(paid: row.paid) }
           if row.pending { Label("Pending sync", systemImage: "icloud") }
           Button(row.paid ? "Mark as unpaid" : "Mark as paid") {
             do {
@@ -101,7 +104,30 @@ struct Detail: View {
             Link("Open in Notion", destination: url)
           }
         }
-        if !failure.isEmpty { Text(failure) }
+        Section {
+          Button("Delete event", role: .destructive) { confirmDelete = true }.disabled(store.busy)
+            .confirmationDialog(
+              "Delete “\(row.title)”?", isPresented: $confirmDelete, titleVisibility: .visible
+            ) {
+              Button(row.local ? "Move to local Trash" : "Move to Notion Trash", role: .destructive)
+              {
+                Task {
+                  do {
+                    try await store.remove(row)
+                    dismiss()
+                  } catch { failure = error.localizedDescription }
+                }
+              }
+              Button("Cancel", role: .cancel) {}
+            } message: {
+              Text(
+                row.local
+                  ? "This removes the pending event from your iPhone. Restore it in Settings → Local Trash."
+                  : "This moves the event to Trash in Notion for everyone with access. Restore it in Notion and refresh to bring it back."
+              )
+            }
+        }
+        if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
       } else {
         Text("Events refreshed. Return to the list for the latest record.")
       }
@@ -170,10 +196,26 @@ struct SettingsView: View {
             "The secret is stored in Keychain. Connecting uploads pending events and payment changes to Records."
           )
         }
+        if let trash = store.ledger.discarded, !trash.isEmpty {
+          Section("Local Trash") {
+            ForEach(trash) { row in
+              Button {
+                do {
+                  try store.restore(row)
+                  failure = ""
+                  Task { await store.sync() }
+                } catch { failure = error.localizedDescription }
+              } label: {
+                Label(
+                  "Restore \(row.title) · \(day(row.start))", systemImage: "arrow.uturn.backward")
+              }.disabled(store.busy)
+            }
+          }
+        }
         Section("Pay estimate") {
           LabeledContent("First 8 hours", value: "BHD 2.500 / h")
           LabeledContent("Overtime", value: "BHD 5.000 / h")
-          Text("Notion supplies final amounts and expected dates.").font(.footnote)
+          Text("Notion supplies final amounts and expected months.").font(.footnote)
         }
       }.navigationTitle("Settings")
         .confirmationDialog(
@@ -240,7 +282,7 @@ struct NotionGuide: View {
           }
         }
         Text(
-          "Check your setup with a shift on 10 October from 07:00 to 17:00. Expect 10 hours, BHD 30.000 and a 1 December payment date."
+          "Check your setup with a shift on 10 October from 07:00 to 17:00. Expect 10 hours, BHD 30.000 and an expected payment in December."
         )
         DisclosureGroup("Match the table layout") {
           Text(

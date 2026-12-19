@@ -16,6 +16,14 @@ https://raw.githubusercontent.com/Lui35/MarshalTracker/main/app.json
 
 Download [MarshalTracker.ipa](https://github.com/Lui35/MarshalTracker/releases/latest/download/MarshalTracker.ipa) on an iPhone running iOS 17 or later. Import it from the + menu in [LiveContainer](https://github.com/LiveContainer/LiveContainer). The public build is unsigned and requires signing by your sideloading setup. Keep the same data container for updates.
 
+## Earnings and payments
+
+In Stats, choose Monthly for a single event year or Yearly to compare years. Touch a bar for its total. Green checkmarks mean paid and orange clocks mean unpaid. The ring measures the share of earnings paid. Tap an expected payment month to see its unpaid events across all event years. The app uses the month of the Notion formula in Bahrain time. The day is not a payment deadline.
+
+## Delete and restore
+
+Open an event, choose Delete event and confirm. A synced event requires an internet connection and moves to Notion Trash. Restore it in Notion and refresh the app. Unsynced events move to Settings → Local Trash on this device. Restoring one puts it back in the sync queue.
+
 ## Connect Notion
 
 Open **Set up your Notion table** on Home or **Settings → Table template and setup** for an offline guide with copyable formulas. Offline logging works without a connection. For sync, use a Notion data source with these exact property names.
@@ -51,7 +59,7 @@ if(prop("Total Hours") <= 8, prop("Total Hours") * 2.5, 20 + (prop("Total Hours"
 dateAdd(dateAdd(dateSubtract(prop("Date"), date(prop("Date")), "days"), 2, "months"), 1, "days")
 ```
 
-A 07:00–17:00 shift on 10 October should show 10 hours, BHD 30.000 and a 1 December payment date.
+A 07:00–17:00 shift on 10 October should show 10 hours, BHD 30.000 and an expected payment in December.
 
 ### Database access
 
@@ -63,7 +71,7 @@ A 07:00–17:00 shift on 10 October should show 10 hours, BHD 30.000 and a 1 Dec
 
 Save events in Bahrain time. Select Ends the next day for overnight shifts. A pending event stays in the local app container until synced. Reopen online, pull down on Home or Events, or tap Sync now. Avoid deleting the app or its data container until all changes have synced. Disconnect removes the secret and retains cached data.
 
-The app treats identical event names and start/end times as one event. Mark a payment in event details. Pending local payment changes take precedence on sync. Make name or time corrections to synced events in Notion, then refresh. Statistics group earnings by event year. Expected payments use all unpaid records with dates from Notion. Offline estimates use BHD 2.500/hour through eight hours and BHD 5.000/hour afterwards. The payment date and final pay come from Notion.
+The app treats identical event names and start/end times as one event. Mark a payment in event details. Pending local payment changes take precedence on sync. Make name or time corrections to synced events in Notion, then refresh. Statistics group earnings by event year. Expected payments use all unpaid records with dates from Notion. Offline estimates use BHD 2.500/hour through eight hours and BHD 5.000/hour afterwards. The payment month and final pay come from Notion.
 
 ## Development
 

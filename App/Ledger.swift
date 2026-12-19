@@ -1,7 +1,25 @@
 import Combine
 import Foundation
 
+func monthStart(_ date: Date) -> Date {
+  calendar.dateInterval(of: .month, for: date)!.start
+}
+
+extension Array where Element == Shift {
+  var sum: Double { reduce(0) { $0 + $1.pay } }
+  var byYear: [Int: [Shift]] {
+    Dictionary(grouping: self) { calendar.component(.year, from: $0.start) }
+  }
+  var payments: [Date?: [Shift]] {
+    Dictionary(grouping: filter { !$0.paid }) { $0.due.map(monthStart) }
+  }
+  func nextPayment(asOf date: Date) -> Date? {
+    payments.keys.compactMap { $0 }.filter { $0 >= monthStart(date) }.min()
+  }
+}
+
 struct Ledger: Codable {
+  var discarded: [Shift]?
   var rows = [Shift]()
   var lastSync: Date?
   mutating func insert(_ item: Shift) throws {
@@ -72,7 +90,8 @@ struct Ledger: Codable {
       else { throw Issue("Enter the Notion data source ID, with or without hyphens.") }
       if let previous = UserDefaults.standard.string(forKey: "sourceID"),
         previous.replacingOccurrences(of: "-", with: "").lowercased()
-          != id.replacingOccurrences(of: "-", with: "").lowercased(), !ledger.rows.isEmpty
+          != id.replacingOccurrences(of: "-", with: "").lowercased(),
+        !ledger.rows.isEmpty || ledger.discarded?.isEmpty == false
       {
         throw Issue("Use a separate app data container for a different database.")
       }
@@ -84,17 +103,44 @@ struct Ledger: Codable {
     error = ""
   }
   func save(_ item: Shift) throws {
+    guard !busy else { throw Issue("Wait for sync to finish.") }
     var copy = ledger
     try copy.insert(item)
     try commit(copy)
   }
   func toggle(_ item: Shift) throws {
+    guard !busy else { throw Issue("Wait for sync to finish.") }
     var copy = ledger
     guard let i = copy.rows.firstIndex(where: { $0.id == item.id }) else {
       throw Issue("Refresh this event first.")
     }
     copy.rows[i].paid.toggle()
     copy.rows[i].changed = true
+    try commit(copy)
+  }
+  func remove(_ item: Shift) async throws {
+    guard !busy, let current = ledger.rows.first(where: { $0.id == item.id }) else {
+      throw Issue("Refresh the event and try again.")
+    }
+    busy = true
+    defer { busy = false }
+    var copy = ledger
+    if current.local {
+      copy.discarded = (copy.discarded ?? []) + [current]
+    } else {
+      guard let service else { throw Issue("Reconnect Notion before moving this event to Trash.") }
+      try await service.trash(current.id)
+    }
+    copy.rows.removeAll { $0.id == current.id }
+    try commit(copy)
+  }
+  func restore(_ item: Shift) throws {
+    guard !busy, let row = ledger.discarded?.first(where: { $0.id == item.id }) else {
+      throw Issue("Try again after syncing.")
+    }
+    var copy = ledger
+    try copy.insert(row)
+    copy.discarded?.removeAll { $0.id == item.id }
     try commit(copy)
   }
   func sync() async {

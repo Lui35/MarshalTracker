@@ -4,6 +4,7 @@ import Security
 let zone = TimeZone(identifier: "Asia/Bahrain")!
 let calendar: Calendar = {
   var c = Calendar(identifier: .gregorian)
+  c.locale = Locale(identifier: "en_GB")
   c.timeZone = zone
   return c
 }()
@@ -131,6 +132,7 @@ protocol Service {
   func fetch() async throws -> [Shift]
   func add(_ shift: Shift) async throws -> String
   func update(_ row: Shift) async throws
+  func trash(_ id: String) async throws
 }
 
 struct Notion: Service {
@@ -170,6 +172,9 @@ struct Notion: Service {
       "pages/\(row.id)",
       ["properties": ["Paid": ["status": ["name": row.paid ? "Paid" : "Not Paid"]]]],
       method: "PATCH")
+  }
+  func trash(_ id: String) async throws {
+    _ = try await send("pages/\(id)", ["in_trash": true], method: "PATCH")
   }
   private func send(_ path: String, _ body: [String: Any], method: String = "POST") async throws
     -> Data

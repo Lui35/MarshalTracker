@@ -26,13 +26,38 @@ func day(_ date: Date, _ format: String = "d MMM yyyy") -> String {
   f.dateFormat = format
   return f.string(from: date)
 }
-extension Array where Element == Shift {
-  var sum: Double { reduce(0) { $0 + $1.pay } }
-  var upcoming: [(Date, Double)] {
-    let groups = Dictionary(grouping: filter { !$0.paid && $0.due != nil }) {
-      calendar.startOfDay(for: $0.due!)
-    }
-    return groups.keys.sorted().map { ($0, groups[$0]!.sum) }
+let paidColor = pair(0x067047, 0x40e4a0)
+let unpaidColor = pair(0xb23b0b, 0xffab62)
+struct PaymentBadge: View {
+  let paid: Bool
+  var body: some View {
+    Label(paid ? "Paid" : "Unpaid", systemImage: paid ? "checkmark.circle.fill" : "clock.fill")
+      .font(.caption.bold()).padding(.horizontal, 9).padding(.vertical, 6)
+      .foregroundStyle(pair(0xffffff, 0x041823))
+      .background(paid ? paidColor : unpaidColor, in: Capsule()).fixedSize()
+  }
+}
+struct EventLink: View {
+  let row: Shift
+  var body: some View {
+    NavigationLink {
+      Detail(id: row.id)
+    } label: {
+      HStack(spacing: 10) {
+        RoundedRectangle(cornerRadius: 2).fill(row.paid ? paidColor : unpaidColor).frame(width: 4)
+        VStack(alignment: .leading, spacing: 5) {
+          Text(row.title).font(.headline)
+          Text(day(row.start)).font(.caption).foregroundStyle(.secondary)
+          Text(money(row.pay)).font(.subheadline.bold()).monospacedDigit()
+        }
+        Spacer(minLength: 0)
+        VStack(alignment: .trailing, spacing: 5) {
+          PaymentBadge(paid: row.paid)
+          if row.pending { Label("Pending sync", systemImage: "icloud").font(.caption2) }
+        }
+        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+      }.card()
+    }.buttonStyle(.plain)
   }
 }
 extension View {
@@ -146,32 +171,7 @@ struct Root: View {
                   ? "Try another filter or add an event."
                   : "Add your first shift or connect Notion in Settings."))
           } else {
-            ForEach(list) { row in
-              NavigationLink {
-                Detail(id: row.id)
-              } label: {
-                HStack(spacing: 12) {
-                  VStack {
-                    Text(day(row.start, "MMM")).font(.caption.bold())
-                    Text(day(row.start, "dd")).font(.headline)
-                  }.frame(width: 46, height: 52).background(
-                    aqua, in: RoundedRectangle(cornerRadius: 12)
-                  ).foregroundStyle(ocean)
-                  VStack(alignment: .leading, spacing: 5) {
-                    Text(row.title).font(.headline)
-                    Text(money(row.pay)).font(.subheadline)
-                  }
-                  Spacer()
-                  Text(row.pending ? "Pending sync" : row.paid ? "Paid" : "Unpaid").font(
-                    .caption.bold()
-                  ).padding(7).background(
-                    row.pending
-                      ? Color.orange.opacity(0.16)
-                      : row.paid ? ocean.opacity(0.13) : Color.blue.opacity(0.15), in: Capsule())
-                  Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                }.card()
-              }.buttonStyle(.plain)
-            }
+            ForEach(list) { row in EventLink(row: row) }
           }
         }.padding(18)
       }.background(paper).foregroundStyle(ink).refreshable { await store.sync() }
@@ -183,15 +183,25 @@ struct Root: View {
 struct Balance: View {
   let rows: [Shift]
   var body: some View {
-    let next = rows.upcoming.first { $0.0 >= calendar.startOfDay(for: Date()) }
+    let next = rows.nextPayment(asOf: Date())
     VStack(alignment: .leading, spacing: 6) {
       Text("Outstanding").font(.title3.bold())
       Text(money(rows.filter { !$0.paid }.sum)).font(.system(size: 37, weight: .bold))
         .minimumScaleFactor(0.6).lineLimit(1)
       Rectangle().fill(ocean.opacity(0.4)).frame(width: 148, height: 1).padding(.vertical, 8)
-      Text("Next payment").font(.subheadline.weight(.medium))
-      Text(next.map { day($0.0, "d MMM") } ?? "—").font(.title2.bold())
-      Text(next.map { money($0.1) } ?? "No date yet").font(.subheadline.bold())
+      Text("Expected payment").font(.subheadline.weight(.medium))
+      if let next {
+        NavigationLink {
+          PaymentDetail(month: next)
+        } label: {
+          VStack(alignment: .leading, spacing: 4) {
+            Label(day(next, "MMM yyyy"), systemImage: "chevron.right.circle").font(.title3.bold())
+            Text(money(rows.payments[next, default: []].sum)).font(.subheadline.bold())
+          }
+        }.buttonStyle(.plain)
+      } else {
+        Text("No upcoming month").font(.subheadline.bold())
+      }
     }.padding(20).padding(.bottom, 14).frame(maxWidth: .infinity, alignment: .leading)
       .background(alignment: .bottomTrailing) {
         GeometryReader { g in

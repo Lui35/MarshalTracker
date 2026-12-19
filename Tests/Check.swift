@@ -4,6 +4,11 @@ final class Mock: Service {
   var rows = [Shift]()
   var dropped = true
   var count = 0
+  var failTrash = true
+  func trash(_ id: String) async throws {
+    if failTrash { throw URLError(.notConnectedToInternet) }
+    rows.removeAll { $0.id == id }
+  }
   func fetch() async throws -> [Shift] { rows }
   func add(_ shift: Shift) async throws -> String {
     count += 1
@@ -50,6 +55,35 @@ final class Mock: Service {
     let decoded = try JSONDecoder().decode(Record.self, from: data).shift()
     precondition(
       decoded.due != nil && decoded.amount == 30 && decoded.minutes == 600 && !decoded.paid)
+    var later = decoded
+    later.due = stamp("2027-02-28")
+    later.start = stamp("2027-01-01")!
+    var paid = decoded
+    paid.paid = true
+    let list = [decoded, later, paid, row]
+    let feb = stamp("2027-02-01")!
+    precondition(list.payments[feb]?.sum == 60 && list.payments[nil]?.count == 1)
+    precondition(list.nextPayment(asOf: stamp("2027-02-27")!) == feb)
+    precondition(list.nextPayment(asOf: stamp("2027-03-01")!) == nil)
+    precondition(list.byYear[2026]?.sum == 90 && list.byYear[2027]?.sum == 30)
+    do {
+      try await store.remove(store.rows[0])
+      preconditionFailure()
+    } catch {}
+    precondition(store.rows.count == 1 && service.rows.count == 1)
+    service.failTrash = false
+    try await store.remove(store.rows[0])
+    await store.sync()
+    precondition(store.rows.isEmpty && service.rows.isEmpty)
+    try store.save(row)
+    try await store.remove(row)
+    let reopened = Store(file: file, mock: service)
+    precondition(reopened.rows.isEmpty && reopened.ledger.discarded?.count == 1)
+    try reopened.restore(row)
+    precondition(reopened.rows.count == 1 && reopened.ledger.discarded?.isEmpty == true)
+    print(
+      "Passed: month grouping, past months, year totals, failed and successful trash, local recovery"
+    )
     print(
       "Passed: pay, overnight range, Notion decoding, offline relaunch, lost response, deduplication, paid status"
     )
