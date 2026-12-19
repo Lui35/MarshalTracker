@@ -22,6 +22,15 @@
       ],
       "versions": [
         {
+          "version": "1.1",
+          "buildVersion": "2",
+          "date": "2026-12-19",
+          "localizedDescription": "Set up your Notion table with a built-in guide, copyable pay formulas, a sample shift and database-only access instructions.",
+          "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.1.0/MarshalTracker.ipa",
+          "size": 1247176,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0",
           "buildVersion": "1",
           "date": "2026-12-19",
@@ -31,11 +40,11 @@
           "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0",
+      "version": "1.1",
       "versionDate": "2026-12-19",
-      "versionDescription": "First public release with offline event entry, overtime estimates, payment tracking and light and dark themes.",
-      "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.0.0/MarshalTracker.ipa",
-      "size": 1237177,
+      "versionDescription": "Set up your Notion table with a built-in guide, copyable pay formulas, a sample shift and database-only access instructions.",
+      "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.1.0/MarshalTracker.ipa",
+      "size": 1247176,
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
