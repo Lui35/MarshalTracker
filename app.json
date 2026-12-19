@@ -1,0 +1,46 @@
+{
+  "name": "Marshal Tracker",
+  "identifier": "com.lui35.MarshalTracker.source",
+  "website": "https://github.com/Lui35/MarshalTracker",
+  "description": "Log race marshal shifts offline, track earnings in BHD and sync payment status with Notion.",
+  "iconURL": "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/App/Assets.xcassets/AppIcon.appiconset/icon.png",
+  "tintColor": "#00756E",
+  "apps": [
+    {
+      "name": "Marshal Tracker",
+      "bundleIdentifier": "com.lui35.MarshalTracker",
+      "developerName": "Lui35",
+      "subtitle": "Race shifts and earnings",
+      "localizedDescription": "Log race marshal shifts offline, track earnings in BHD and sync payment status with Notion.",
+      "iconURL": "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/App/Assets.xcassets/AppIcon.appiconset/icon.png",
+      "tintColor": "#00756E",
+      "screenshotURLs": [
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/light.png",
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/dark.png",
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/entry.png",
+        "https://raw.githubusercontent.com/Lui35/MarshalTracker/main/Preview/stats.png"
+      ],
+      "versions": [
+        {
+          "version": "1.0",
+          "buildVersion": "1",
+          "date": "2026-12-19",
+          "localizedDescription": "First public release with offline event entry, overtime estimates, payment tracking and light and dark themes.",
+          "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.0.0/MarshalTracker.ipa",
+          "size": 1237177,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "1.0",
+      "versionDate": "2026-12-19",
+      "versionDescription": "First public release with offline event entry, overtime estimates, payment tracking and light and dark themes.",
+      "downloadURL": "https://github.com/Lui35/MarshalTracker/releases/download/v1.0.0/MarshalTracker.ipa",
+      "size": 1237177,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

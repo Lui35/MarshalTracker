@@ -6,6 +6,14 @@ A native iPhone logbook for race marshals. Record shifts offline, estimate regul
 
 ## Install
 
+In LiveContainer, open **Sources → +**, paste the URL below and confirm. Expand **Marshal Tracker** and tap **Install**.
+
+```text
+https://raw.githubusercontent.com/Lui35/MarshalTracker/main/app.json
+```
+
+### Manual installation
+
 Download [MarshalTracker.ipa](https://github.com/Lui35/MarshalTracker/releases/latest/download/MarshalTracker.ipa) on an iPhone running iOS 17 or later. Import it from the + menu in [LiveContainer](https://github.com/LiveContainer/LiveContainer). The public build is unsigned and requires signing by your sideloading setup. Keep the same data container for updates.
 
 ## Connect Notion
